@@ -63,8 +63,13 @@ func (s *Service) view(ctx context.Context, o db.Order) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
+	customer, err := s.q.GetUserByID(ctx, o.UserID)
+	if err != nil {
+		return View{}, err
+	}
 	v := View{
-		ID: o.ID, Status: o.Status, TotalPrice: o.TotalPrice, Note: o.Note,
+		CustomerName: customer.Name,
+		ID:           o.ID, Status: o.Status, TotalPrice: o.TotalPrice, Note: o.Note,
 		VendorID: o.VendorID, VendorName: vendor.Name, SlotID: o.SlotID,
 		SlotStartsAt: slot.StartsAt, SlotEndsAt: slot.EndsAt,
 		PickupCodeExpiresAt: o.PickupCodeExpiresAt, CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt,

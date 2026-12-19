@@ -356,6 +356,9 @@ func TestVendorFlowAndPickupVerification(t *testing.T) {
 	if err != nil || picked.Status != db.OrderStatusPICKEDUP {
 		t.Fatalf("verify: %v %v", picked.Status, err)
 	}
+	if picked.CustomerName != s.Name || picked.PickupCode != "" {
+		t.Fatalf("vendor view should name the customer and hide the code, got %q / %q", picked.CustomerName, picked.PickupCode)
+	}
 	if _, err := f.svc.VerifyPickup(f.ctx, f.vendor.ID, f.owner.ID, v.PickupCode); !isCode(err, "ALREADY_PICKED_UP") {
 		t.Fatalf("second scan: err=%v, want ALREADY_PICKED_UP", err)
 	}
