@@ -1,0 +1,42 @@
+# One command runs everything: docker compose up --build
+# Then open http://localhost:3000 (app) or http://localhost:8080/docs (API docs).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: canteen
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-canteen}
+      POSTGRES_DB: canteen
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U canteen -d canteen"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    image: canteen-api
+    environment:
+      DATABASE_URL: postgres://canteen:${POSTGRES_PASSWORD:-canteen}@db:5432/canteen?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-local-demo-jwt-secret-change-me}
+      PICKUP_SECRET: ${PICKUP_SECRET:-local-demo-pickup-secret-change-me}
+      APP_TZ: ${APP_TZ:-Asia/Jakarta}
+      SEED_DEMO: ${SEED_DEMO:-true}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    image: canteen-web
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
