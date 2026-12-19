@@ -27,7 +27,7 @@ type principal struct {
 	Role db.UserRole
 }
 
-func userFrom(ctx context.Context) principal { return ctx.Value(ctxUser).(principal) }
+func userFrom(ctx context.Context) principal   { return ctx.Value(ctxUser).(principal) }
 func vendorFrom(ctx context.Context) db.Vendor { return ctx.Value(ctxVendor).(db.Vendor) }
 
 // authenticate accepts "Authorization: Bearer <token>". Browsers cannot set

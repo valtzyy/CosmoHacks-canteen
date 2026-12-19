@@ -15,7 +15,9 @@ type Error struct {
 
 func (e *Error) Error() string { return e.Code + ": " + e.Message }
 
-func New(status int, code, msg string) *Error { return &Error{Status: status, Code: code, Message: msg} }
+func New(status int, code, msg string) *Error {
+	return &Error{Status: status, Code: code, Message: msg}
+}
 
 // Is lets errors.Is match on the code, so wrapped copies still compare equal.
 func (e *Error) Is(target error) bool {

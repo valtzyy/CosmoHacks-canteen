@@ -161,9 +161,9 @@ func (s *Service) ListSlots(ctx context.Context, vendorID uuid.UUID, date string
 }
 
 type BulkSlotsInput struct {
-	Date        string `json:"date"`  // YYYY-MM-DD, local
-	From        string `json:"from"`  // HH:MM
-	To          string `json:"to"`    // HH:MM, exclusive end of the last slot
+	Date        string `json:"date"` // YYYY-MM-DD, local
+	From        string `json:"from"` // HH:MM
+	To          string `json:"to"`   // HH:MM, exclusive end of the last slot
 	StepMinutes int    `json:"step_minutes"`
 	Capacity    int32  `json:"capacity"`
 }

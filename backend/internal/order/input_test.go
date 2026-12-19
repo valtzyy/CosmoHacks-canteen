@@ -32,10 +32,10 @@ func TestNormalizeMergesAndSorts(t *testing.T) {
 func TestNormalizeRejectsBadInput(t *testing.T) {
 	slot, item := uuid.New(), uuid.New()
 	bad := []CreateInput{
-		{SlotID: slot, Items: []ItemInput{{MenuItemID: item, Quantity: 1}}},                                          // no key
-		{IdempotencyKey: "k", Items: []ItemInput{{MenuItemID: item, Quantity: 1}}},                                   // no slot
-		{IdempotencyKey: "k", SlotID: slot},                                                                         // no items
-		{IdempotencyKey: "k", SlotID: slot, Items: []ItemInput{{MenuItemID: item, Quantity: 0}}},                     // zero qty
+		{SlotID: slot, Items: []ItemInput{{MenuItemID: item, Quantity: 1}}},                                                       // no key
+		{IdempotencyKey: "k", Items: []ItemInput{{MenuItemID: item, Quantity: 1}}},                                                // no slot
+		{IdempotencyKey: "k", SlotID: slot},                                                                                       // no items
+		{IdempotencyKey: "k", SlotID: slot, Items: []ItemInput{{MenuItemID: item, Quantity: 0}}},                                  // zero qty
 		{IdempotencyKey: "k", SlotID: slot, Items: []ItemInput{{MenuItemID: item, Quantity: 6}, {MenuItemID: item, Quantity: 5}}}, // merged > 10
 	}
 	for i, in := range bad {

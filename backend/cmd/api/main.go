@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // APP_TZ works even in images without zoneinfo
 
 	"github.com/jackc/pgx/v5/pgxpool"
 

@@ -11,7 +11,7 @@ func TestPublishSubscribe(t *testing.T) {
 		t.Fatalf("got %v", ev)
 	}
 	stop()
-	stop() // safe to call twice
+	stop()                                      // safe to call twice
 	h.Publish("order:1", Event{Type: "status"}) // must not panic after unsubscribe
 	if _, ok := <-ch; ok {
 		t.Fatal("channel should be closed after stop")
