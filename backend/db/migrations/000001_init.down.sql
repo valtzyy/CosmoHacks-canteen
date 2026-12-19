@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS order_events;
+DROP TABLE IF EXISTS order_items;
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS pickup_slots;
+DROP TABLE IF EXISTS menu_items;
+DROP TABLE IF EXISTS vendors;
+DROP TABLE IF EXISTS canteens;
+DROP TABLE IF EXISTS users;
+DROP TYPE IF EXISTS order_status;
+DROP TYPE IF EXISTS user_role;
