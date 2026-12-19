@@ -59,6 +59,19 @@ func (ns NullOrderStatus) Value() (driver.Value, error) {
 	return string(ns.OrderStatus), nil
 }
 
+func (e OrderStatus) Valid() bool {
+	switch e {
+	case OrderStatusPLACED,
+		OrderStatusPREPARING,
+		OrderStatusREADY,
+		OrderStatusPICKEDUP,
+		OrderStatusCANCELLED,
+		OrderStatusEXPIRED:
+		return true
+	}
+	return false
+}
+
 type UserRole string
 
 const (
@@ -100,6 +113,16 @@ func (ns NullUserRole) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.UserRole), nil
+}
+
+func (e UserRole) Valid() bool {
+	switch e {
+	case UserRoleStudent,
+		UserRoleVendor,
+		UserRoleAdmin:
+		return true
+	}
+	return false
 }
 
 type Canteen struct {

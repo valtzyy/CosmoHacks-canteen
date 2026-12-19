@@ -1,0 +1,323 @@
+openapi: 3.0.3
+info:
+  title: Campus Canteen Pre-order API
+  version: 1.0.0
+  description: |
+    Students pre-order canteen food, pick a 15-minute pickup slot with limited
+    capacity, and collect the order with a QR code. All endpoints except
+    register, login and refresh need `Authorization: Bearer <access_token>`.
+    Errors always look like `{"error": {"code": "SLOT_FULL", "message": "..."}}`.
+servers:
+  - url: /api/v1
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    date: { name: date, in: query, description: Local date YYYY-MM-DD, default today, schema: { type: string, format: date } }
+    status:
+      name: status
+      in: query
+      schema: { $ref: '#/components/schemas/OrderStatus' }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string } }
+    OrderStatus:
+      type: string
+      enum: [PLACED, PREPARING, READY, PICKED_UP, CANCELLED, EXPIRED]
+    Credentials:
+      type: object
+      required: [email, password]
+      properties: { name: { type: string }, email: { type: string }, password: { type: string, minLength: 8 } }
+    AuthResponse:
+      type: object
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        expires_at: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/User' }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [student, vendor, admin] }
+    MenuItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        vendor_id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        price: { type: integer, description: Whole rupiah }
+        daily_stock: { type: integer, description: Today's pre-order allocation (walk-in sales are not tracked) }
+        stock_left: { type: integer }
+        is_available: { type: boolean, description: false = pre-order closed for this item }
+    MenuItemInput:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+        price: { type: integer }
+        daily_stock: { type: integer }
+        is_available: { type: boolean }
+    Slot:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        capacity: { type: integer }
+        booked_count: { type: integer }
+        remaining: { type: integer }
+        orderable: { type: boolean, description: false once full or less than 10 minutes before start }
+    CreateOrder:
+      type: object
+      required: [slot_id, items]
+      properties:
+        slot_id: { type: string, format: uuid }
+        note: { type: string, maxLength: 200 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [menu_item_id, quantity]
+            properties:
+              menu_item_id: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1, maximum: 10 }
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        total_price: { type: integer }
+        note: { type: string }
+        vendor_id: { type: string, format: uuid }
+        vendor_name: { type: string }
+        customer_name: { type: string, description: Vendor views only }
+        slot_id: { type: string, format: uuid }
+        slot_starts_at: { type: string, format: date-time }
+        slot_ends_at: { type: string, format: date-time }
+        pickup_code: { type: string, description: Owner only, while the order can still be collected }
+        pickup_short: { type: string, description: Last 6 characters of pickup_code }
+        pickup_code_expires_at: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              menu_item_id: { type: string, format: uuid }
+              name: { type: string }
+              quantity: { type: integer }
+              unit_price: { type: integer }
+security:
+  - bearer: []
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Create a student account
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Credentials' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '409': { description: EMAIL_TAKEN }
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Log in
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Credentials' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '401': { description: INVALID_CREDENTIALS }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Exchange a refresh token for new tokens
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { refresh_token: { type: string } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+  /me:
+    get: { tags: [auth], summary: Current user (and vendor, for vendor accounts), responses: { '200': { description: OK } } }
+  /canteens:
+    get: { tags: [browse], summary: List canteens, responses: { '200': { description: OK } } }
+  /vendors:
+    get:
+      tags: [browse]
+      summary: List vendors
+      parameters: [{ name: canteen_id, in: query, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK } }
+  /vendors/{id}/menu:
+    get:
+      tags: [browse]
+      summary: Vendor menu with remaining pre-order stock
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '200': { description: OK } }
+  /vendors/{id}/slots:
+    get:
+      tags: [browse]
+      summary: Pickup slots of a day with remaining capacity
+      parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/date' }]
+      responses: { '200': { description: OK } }
+  /orders:
+    post:
+      tags: [student]
+      summary: Place an order (student)
+      description: |
+        Reserves a seat in the slot and takes stock in one transaction.
+        Send a new UUID in Idempotency-Key per checkout attempt; retrying with
+        the same key and body returns the existing order with 200.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateOrder' } } } }
+      responses:
+        '201': { description: Created }
+        '200': { description: Retry of an existing order }
+        '409': { description: SLOT_FULL, OUT_OF_STOCK, ITEM_UNAVAILABLE, VENDOR_CLOSED or IDEMPOTENCY_CONFLICT, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: SLOT_CLOSED (less than 10 minutes before start, or not today) }
+        '429': { description: RATE_LIMITED }
+    get:
+      tags: [student]
+      summary: My orders
+      parameters: [{ $ref: '#/components/parameters/status' }]
+      responses: { '200': { description: OK } }
+  /orders/{id}:
+    get:
+      tags: [student]
+      summary: Order detail including the pickup code
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { order: { $ref: '#/components/schemas/Order' } } } } } } }
+  /orders/{id}/cancel:
+    post:
+      tags: [student]
+      summary: Cancel while still PLACED (gives back slot seat and stock)
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '200': { description: OK }, '409': { description: INVALID_STATUS_TRANSITION } }
+  /orders/{id}/events:
+    get:
+      tags: [student]
+      summary: Server-Sent Events stream of status changes
+      description: EventSource cannot send headers, so pass ?access_token= instead.
+      parameters: [{ $ref: '#/components/parameters/id' }, { name: access_token, in: query, schema: { type: string } }]
+      responses: { '200': { description: text/event-stream with snapshot and order_status events } }
+  /vendor/profile:
+    get: { tags: [vendor], summary: My vendor, responses: { '200': { description: OK } } }
+    patch:
+      tags: [vendor]
+      summary: Open or close the whole stall for pre-orders
+      requestBody: { content: { application/json: { schema: { type: object, properties: { is_open: { type: boolean } } } } } }
+      responses: { '200': { description: OK } }
+  /vendor/menu-items:
+    get: { tags: [vendor], summary: My menu, responses: { '200': { description: OK } } }
+    post:
+      tags: [vendor]
+      summary: Add a menu item
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/MenuItemInput' } } } }
+      responses: { '201': { description: Created } }
+  /vendor/menu-items/{id}:
+    patch:
+      tags: [vendor]
+      summary: Edit an item, set today's pre-order allocation, or close pre-order (is_available=false)
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/MenuItemInput' } } } }
+      responses: { '200': { description: OK } }
+    delete:
+      tags: [vendor]
+      summary: Delete an item that has never been ordered
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '204': { description: Deleted }, '409': { description: MENU_ITEM_IN_USE } }
+  /vendor/slots:
+    get:
+      tags: [vendor]
+      summary: My slots for a day
+      parameters: [{ $ref: '#/components/parameters/date' }]
+      responses: { '200': { description: OK } }
+  /vendor/slots/bulk:
+    post:
+      tags: [vendor]
+      summary: Create a day of slots, e.g. 10:00 to 14:00 every 15 minutes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date: { type: string, format: date }
+                from: { type: string, example: '10:00' }
+                to: { type: string, example: '14:00' }
+                step_minutes: { type: integer, default: 15 }
+                capacity: { type: integer }
+      responses: { '201': { description: Created } }
+  /vendor/slots/{id}:
+    patch:
+      tags: [vendor]
+      summary: Change capacity (never below booked_count)
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { capacity: { type: integer } } } } } }
+      responses: { '200': { description: OK }, '409': { description: CAPACITY_BELOW_BOOKED } }
+  /vendor/orders:
+    get:
+      tags: [vendor]
+      summary: Order queue for a day, optionally one slot or status
+      parameters: [{ $ref: '#/components/parameters/date' }, { $ref: '#/components/parameters/status' }, { name: slot_id, in: query, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK } }
+  /vendor/orders/{id}/status:
+    post:
+      tags: [vendor]
+      summary: Move an order to PREPARING, READY or CANCELLED
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { status: { $ref: '#/components/schemas/OrderStatus' } } } } } }
+      responses: { '200': { description: OK }, '409': { description: INVALID_STATUS_TRANSITION } }
+  /vendor/pickup/verify:
+    post:
+      tags: [vendor]
+      summary: Verify a scanned QR code (or its last 6 characters) and mark PICKED_UP
+      requestBody: { content: { application/json: { schema: { type: object, properties: { code: { type: string } } } } } }
+      responses:
+        '200': { description: Picked up }
+        '404': { description: INVALID_PICKUP_CODE }
+        '409': { description: ORDER_NOT_READY, ALREADY_PICKED_UP or AMBIGUOUS_SHORT_CODE }
+        '410': { description: PICKUP_CODE_EXPIRED }
+  /vendor/events:
+    get:
+      tags: [vendor]
+      summary: Server-Sent Events for new and changed orders of my stall
+      parameters: [{ name: access_token, in: query, schema: { type: string } }]
+      responses: { '200': { description: text/event-stream } }
+  /admin/canteens:
+    post:
+      tags: [admin]
+      summary: Register a canteen
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string }, location: { type: string } } } } } }
+      responses: { '201': { description: Created } }
+  /admin/vendors:
+    post:
+      tags: [admin]
+      summary: Register a vendor and its owner account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                canteen_id: { type: string, format: uuid }
+                name: { type: string }
+                owner_name: { type: string }
+                owner_email: { type: string }
+                owner_password: { type: string }
+      responses: { '201': { description: Created } }
+  /admin/stats:
+    get:
+      tags: [admin]
+      summary: Orders, cancellation rate and busiest slots (default last 7 days)
+      parameters: [{ name: from, in: query, schema: { type: string, format: date } }, { name: to, in: query, schema: { type: string, format: date } }]
+      responses: { '200': { description: OK } }
