@@ -1,8 +1,9 @@
 -- name: CreateOrder :one
+-- The id is chosen by the application because the pickup code is derived from it.
 INSERT INTO orders (
-    user_id, vendor_id, slot_id, total_price, note, idempotency_key,
+    id, user_id, vendor_id, slot_id, total_price, note, idempotency_key,
     request_hash, pickup_code_hash, pickup_short, pickup_code_expires_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING *;
 
 -- name: CreateOrderItem :one

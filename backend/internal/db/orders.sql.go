@@ -142,13 +142,14 @@ func (q *Queries) CancelStalePlacedOrders(ctx context.Context) ([]CancelStalePla
 
 const createOrder = `-- name: CreateOrder :one
 INSERT INTO orders (
-    user_id, vendor_id, slot_id, total_price, note, idempotency_key,
+    id, user_id, vendor_id, slot_id, total_price, note, idempotency_key,
     request_hash, pickup_code_hash, pickup_short, pickup_code_expires_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING id, user_id, vendor_id, slot_id, status, total_price, note, idempotency_key, request_hash, pickup_code_hash, pickup_short, pickup_code_expires_at, created_at, updated_at
 `
 
 type CreateOrderParams struct {
+	ID                  uuid.UUID `json:"id"`
 	UserID              uuid.UUID `json:"user_id"`
 	VendorID            uuid.UUID `json:"vendor_id"`
 	SlotID              uuid.UUID `json:"slot_id"`
@@ -161,8 +162,10 @@ type CreateOrderParams struct {
 	PickupCodeExpiresAt time.Time `json:"pickup_code_expires_at"`
 }
 
+// The id is chosen by the application because the pickup code is derived from it.
 func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (Order, error) {
 	row := q.db.QueryRow(ctx, createOrder,
+		arg.ID,
 		arg.UserID,
 		arg.VendorID,
 		arg.SlotID,
