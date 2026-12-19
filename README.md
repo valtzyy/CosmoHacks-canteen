@@ -57,7 +57,7 @@ The first start creates demo data: one canteen, two stalls with menus, and picku
 
 The login page also has one-tap demo buttons. A good demo is two browser windows side by side: a student places an order, the vendor marks it ready, and the student's screen changes by itself.
 
-> Orders are for **today's** slots only, and ordering closes 10 minutes before a slot starts. After 21:50 local time there are no demo slots left today; log in as a vendor and create later slots under *Pickup slots*, or try again the next morning. The time zone is `APP_TZ` (default `Asia/Jakarta`).
+> Orders are for **today's** slots only, and ordering closes 10 minutes before a slot starts. The last demo slot starts at 21:45, so after 21:35 local time nothing is left to order today; log in as a vendor and create later slots under *Pickup slots*, or try again the next morning. The time zone is `APP_TZ` (default `Asia/Jakarta`).
 
 > The camera scanner needs camera permission and a secure origin. `localhost` counts as secure; on another device use HTTPS or type the 6-character code.
 
@@ -174,13 +174,13 @@ Output of the concurrency tests:
 
 ```
 === RUN   TestConcurrentOrdersNeverOverbookSlot
-    50 concurrent orders for capacity 10: 10 placed, 40 SLOT_FULL, booked_count=10
---- PASS: TestConcurrentOrdersNeverOverbookSlot
+    service_integration_test.go:148: 50 concurrent orders for capacity 10: 10 placed, 40 SLOT_FULL, booked_count=10
+--- PASS: TestConcurrentOrdersNeverOverbookSlot (0.34s)
 === RUN   TestConcurrentOrdersNeverOversellStock
-    30 concurrent orders for 7 portions: 7 placed, 23 OUT_OF_STOCK
---- PASS: TestConcurrentOrdersNeverOversellStock
+    service_integration_test.go:192: 30 concurrent orders for 7 portions: 7 placed, 23 OUT_OF_STOCK
+--- PASS: TestConcurrentOrdersNeverOversellStock (0.14s)
 === RUN   TestConcurrentRetriesCreateOneOrder
---- PASS: TestConcurrentRetriesCreateOneOrder
+--- PASS: TestConcurrentRetriesCreateOneOrder (0.05s)
 ```
 
 What is covered:
@@ -197,7 +197,7 @@ To use an existing empty database instead of Docker, set `TEST_DATABASE_URL`. Gi
 ## Running without Docker Compose
 
 ```bash
-docker compose up -d db        # or any PostgreSQL 14+
+docker compose up -d db        # Postgres on localhost:5433 (or use any PostgreSQL 14+)
 make api                       # API on :8080, migrates and seeds itself
 make web                       # frontend on :5173, proxies /api to :8080
 ```
