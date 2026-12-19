@@ -16,6 +16,7 @@ export default function VendorMenu() {
   const [note, setNote] = useState('')
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  const [allSlots, setAllSlots] = useState(false)
 
   // One Idempotency-Key per checkout attempt. If the network drops and the
   // student taps again, the same key is sent and no duplicate order is made.
@@ -42,6 +43,8 @@ export default function VendorMenu() {
   }, [load])
 
   const upcoming = useMemo(() => slots.filter((s) => new Date(s.ends_at) > new Date()), [slots])
+  // Show the next dozen times first; most students order for the coming hour or two.
+  const shownSlots = allSlots ? upcoming : upcoming.slice(0, 12)
   const total = menu.reduce((sum, m) => sum + (cart[m.id] ?? 0) * m.price, 0)
   const count = Object.values(cart).reduce((a, b) => a + b, 0)
 
@@ -121,7 +124,7 @@ export default function VendorMenu() {
         <h2 className="section-title">2. Pick a pickup time (today)</h2>
         {upcoming.length === 0 && <p className="muted">No more pickup slots today.</p>}
         <div className="slots">
-          {upcoming.map((s) => (
+          {shownSlots.map((s) => (
             <button
               key={s.id}
               className={`slot ${slotId === s.id ? 'selected' : ''}`}
@@ -134,6 +137,11 @@ export default function VendorMenu() {
             </button>
           ))}
         </div>
+        {upcoming.length > shownSlots.length && (
+          <button className="link top-space" onClick={() => setAllSlots(true)}>
+            Show later times ({upcoming.length - shownSlots.length} more)
+          </button>
+        )}
         <p className="muted small">Ordering for a slot closes 10 minutes before it starts.</p>
       </section>
 
